@@ -31,16 +31,14 @@
     var m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
     return m ? m.pop() : '';
   }
-  function sendCapi(eventName, eventId, custom, fields) {
+  function sendCapi(eventName, eventId, custom) {
     if (!CAPI_ENDPOINT || CAPI_ENDPOINT.indexOf('__') === 0) return;
     var body = {
       event_name: eventName,
       event_id: eventId,
-      event_source_url: location.href,
+      event_source_url: location.origin + location.pathname,
       fbp: cookie('_fbp'),
       fbc: cookie('_fbc'),
-      contact: (fields && fields.contact) || '',
-      first_name: (fields && fields.first_name) || '',
       custom_data: custom || {}
     };
     try {
@@ -52,44 +50,37 @@
       });
     } catch (e) {}
   }
-  function fireLead(source, fields) {
+  function fireLead(source) {
     var id = uuid();
     if (typeof fbq === 'function') {
       fbq('track', 'Lead', { content_name: source }, { eventID: id });
     }
-    sendCapi('Lead', id, { content_name: source }, fields);
+    sendCapi('Lead', id, { content_name: source });
   }
 
   // --- Lead events ------------------------------------------------------
   document.addEventListener('DOMContentLoaded', function () {
     var forms = [
-      { id: 'contactForm', name: 'contactName', contact: 'contactDetails' },
-      { id: 'projectForm', name: 'name',        contact: 'contact' }
+      'contactForm', 'projectForm'
     ];
-    forms.forEach(function (cfg) {
-      var form = document.getElementById(cfg.id);
+    forms.forEach(function (formId) {
+      var form = document.getElementById(formId);
       if (!form) return;
       form.addEventListener('submit', function () {
         if (!form.checkValidity()) return;
-        var nameEl = document.getElementById(cfg.name);
-        var contactEl = document.getElementById(cfg.contact);
-        fireLead('Contact form - ' + cfg.id, {
-          first_name: nameEl ? nameEl.value.trim() : '',
-          contact: contactEl ? contactEl.value.trim() : ''
-        });
+        fireLead('Contact form - ' + formId);
       });
     });
 
     document.querySelectorAll(
       'a[href*="wa.me"], a[href*="api.whatsapp.com"], a[href*="whatsapp://"]'
     ).forEach(function (el) {
-      el.addEventListener('click', function () { fireLead('WhatsApp click', null); });
+      el.addEventListener('click', function () { fireLead('WhatsApp click'); });
     });
 
     document.querySelectorAll('a[href^="mailto:"]').forEach(function (el) {
       el.addEventListener('click', function () {
-        var addr = (el.getAttribute('href') || '').replace(/^mailto:/i, '').split('?')[0];
-        fireLead('Email click', { contact: addr });
+        fireLead('Email click');
       });
     });
   });
